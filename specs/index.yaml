@@ -1,0 +1,10 @@
+schema_version: 1
+capabilities:
+  plugin-credentials:
+    tier: A
+    spec: specs/capabilities/plugin-credentials.md
+    invariants: specs/invariants/plugin-credentials.md
+    model: specs/models/credential_refresh.qnt
+    vectors: specs/vectors/plugin-credentials.json
+    external_dependencies:
+      - plugin-daemon OAuth credential exchange
