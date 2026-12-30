@@ -520,6 +520,117 @@ def dedicated_runner(flask_app_with_containers: Flask) -> Generator[_DedicatedRu
         server.stop(2).wait()
 
 
+def test_free_parameter_extractor_on_runner(flask_app_with_containers: Flask, dedicated_runner):
+    """A standalone extractor resolves its ephemeral graph and returns outputs without a workflow."""
+    from services.workflow_service import WorkflowService
+    from tests.unit_tests.core.workflow.knowledge_retrieval_test_utils import make_knowledge_retriever
+
+    if dedicated_runner is None:
+        pytest.skip("Requires dify-runner")
+    with (
+        flask_app_with_containers.app_context(),
+        config_overrides_context(INNER_API_KEY=dedicated_runner.key, APP_RUNNER_ENDPOINT=dedicated_runner.endpoint),
+    ):
+        account, tenant = create_console_account_and_tenant(db.session())
+        result = WorkflowService().run_free_workflow_node(
+            tenant_id=tenant.id,
+            user_id=account.id,
+            node_id="pe",
+            node_data={
+                "type": "parameter-extractor",
+                "title": "Extract",
+                "query": ["pe", "query"],
+                "model": {"provider": "test", "name": "demo", "mode": "chat", "completion_params": {}},
+                "parameters": [
+                    {"name": "customer", "type": "string", "description": "Customer name", "required": True},
+                    {"name": "amount", "type": "number", "description": "Invoice amount", "required": True},
+                ],
+                "reasoning_mode": "prompt",
+            },
+            user_inputs={"pe.query": "Invoice for Alice $42"},
+            knowledge_retrieval=make_knowledge_retriever(),
+        )
+        assert result.status == WorkflowNodeExecutionStatus.SUCCEEDED, result.error
+        assert result.node_id == "pe"
+        assert result.workflow_id == ""
+        assert result.index == 1
+        assert result.outputs["customer"] == "Alice"
+        assert result.outputs["amount"] == 42
+
+
+@pytest.mark.parametrize("expected", ["succeeded", "failed", "exception"])
+def test_draft_single_step_result_on_runner(flask_app_with_containers: Flask, dedicated_runner, expected: str):
+    """The Runner must persist the requested node's success, failure or configured default."""
+    from services.workflow_service import WorkflowService
+    from tests.unit_tests.core.workflow.knowledge_retrieval_test_utils import make_knowledge_retriever
+
+    if dedicated_runner is None:
+        pytest.skip("Requires dify-runner")
+    data: dict[str, object] = {
+        "type": "code",
+        "title": "Compute",
+        "code_language": "python3",
+        "code": "def main(name): return {'greeting':name,'length':len(name)}"
+        if expected == "succeeded"
+        else "def main(name): raise_boom()",
+        "variables": [{"variable": "name", "value_selector": ["s", "name"]}],
+        "outputs": {"greeting": {"type": "string", "children": None}, "length": {"type": "number", "children": None}},
+    }
+    if expected == "exception":
+        data.update(
+            error_strategy="default-value", default_value=[{"key": "greeting", "type": "string", "value": "fallback"}]
+        )
+    graph = {
+        "nodes": [
+            {
+                "id": "s",
+                "data": {
+                    "type": "start",
+                    "title": "Start",
+                    "variables": [{"variable": "name", "type": "text-input", "label": "Name", "required": True}],
+                },
+            },
+            {"id": "code", "data": data},
+            {"id": "e", "data": {"type": "end", "title": "End", "outputs": []}},
+        ],
+        "edges": [{"source": "s", "target": "code"}, {"source": "code", "target": "e"}],
+    }
+    with (
+        flask_app_with_containers.app_context(),
+        config_overrides_context(INNER_API_KEY=dedicated_runner.key, APP_RUNNER_ENDPOINT=dedicated_runner.endpoint),
+    ):
+        session = db.session()
+        account, tenant = create_console_account_and_tenant(session)
+        app_model = create_console_app(session, tenant.id, account.id, AppMode.WORKFLOW)
+        workflow = Workflow.new(
+            tenant_id=tenant.id,
+            app_id=app_model.id,
+            type=WorkflowType.WORKFLOW.value,
+            version=Workflow.VERSION_DRAFT,
+            graph=json.dumps(graph),
+            features="{}",
+            created_by=account.id,
+            environment_variables=[],
+            conversation_variables=[],
+            rag_pipeline_variables=[],
+        )
+        session.add(workflow)
+        session.commit()
+        row = WorkflowService().run_draft_workflow_node(
+            app_model, workflow, "code", {"s.name": "Ada"}, account, knowledge_retrieval=make_knowledge_retriever()
+        )
+        assert row.node_id == "code"
+        assert row.status == expected, row.error
+        if expected == "failed":
+            assert row.error
+        else:
+            outputs = json.loads(row.outputs or "{}")
+            assert outputs["greeting"] == ("Hello Ada from sandbox" if expected == "succeeded" else "fallback")
+            if expected == "exception":
+                assert outputs["error_message"]
+                assert outputs["error_type"]
+
+
 def _assert_runtime_mode_end_to_end(
     app: Flask,
     client: FlaskClient,
