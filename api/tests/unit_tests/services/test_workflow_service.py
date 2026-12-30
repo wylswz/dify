@@ -94,7 +94,6 @@ from services.workflow_service import (
 from tests.helpers import billing_builders as builders
 from tests.helpers.unit.config_override import apply_config_overrides
 from tests.helpers.unit.model_factories import make_account, make_app, make_workflow
-from tests.unit_tests.core.workflow.knowledge_retrieval_test_utils import make_knowledge_retriever
 
 """
 Unit tests for WorkflowService.
@@ -2734,7 +2733,6 @@ class TestWorkflowServiceCases:
                     node_id="target",
                     user_inputs={},
                     query=query,
-                    knowledge_retrieval=make_knowledge_retriever(),
                     reject_unread_inputs=True,
                 )
             run.assert_called_once()
@@ -2875,7 +2873,6 @@ class TestWorkflowServiceCases:
                     node_id=node_id,
                     user_inputs={},
                     account=account,
-                    knowledge_retrieval=make_knowledge_retriever(),
                 )
 
             assert result.id == execution_id
@@ -3564,7 +3561,6 @@ class TestWorkflowAgentPreviewIdentityCases:
                         node_id,
                         {},
                         account,
-                        knowledge_retrieval=make_knowledge_retriever(),
                     )
             else:
                 response = service.run_draft_workflow_node(
@@ -3573,7 +3569,6 @@ class TestWorkflowAgentPreviewIdentityCases:
                     node_id,
                     {},
                     account,
-                    knowledge_retrieval=make_knowledge_retriever(),
                 )
                 assert response.id == response.node_execution_id == execution_ids[0]
 
@@ -3637,7 +3632,6 @@ class TestWorkflowAgentPreviewIdentityCases:
                 "agent",
                 {},
                 account,
-                knowledge_retrieval=make_knowledge_retriever(),
             )
         prefill.assert_not_called()
         with sessions() as session:

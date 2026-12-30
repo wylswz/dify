@@ -45,7 +45,6 @@ def _snippet_generate_service(session_factory: sessionmaker[Session]) -> Snippet
     return SnippetGenerateService(
         snippets=_snippet_service(session_factory),
         workflows=WorkflowService(session_maker=session_factory),
-        knowledge_retrieval=make_knowledge_retriever(),
     )
 
 

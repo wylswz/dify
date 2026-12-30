@@ -523,7 +523,6 @@ def dedicated_runner(flask_app_with_containers: Flask) -> Generator[_DedicatedRu
 def test_free_parameter_extractor_on_runner(flask_app_with_containers: Flask, dedicated_runner):
     """A standalone extractor resolves its ephemeral graph and returns outputs without a workflow."""
     from services.workflow_service import WorkflowService
-    from tests.unit_tests.core.workflow.knowledge_retrieval_test_utils import make_knowledge_retriever
 
     if dedicated_runner is None:
         pytest.skip("Requires dify-runner")
@@ -548,7 +547,6 @@ def test_free_parameter_extractor_on_runner(flask_app_with_containers: Flask, de
                 "reasoning_mode": "prompt",
             },
             user_inputs={"pe.query": "Invoice for Alice $42"},
-            knowledge_retrieval=make_knowledge_retriever(),
         )
         assert result.status == WorkflowNodeExecutionStatus.SUCCEEDED, result.error
         assert result.node_id == "pe"
@@ -562,7 +560,6 @@ def test_free_parameter_extractor_on_runner(flask_app_with_containers: Flask, de
 def test_draft_single_step_result_on_runner(flask_app_with_containers: Flask, dedicated_runner, expected: str):
     """The Runner must persist the requested node's success, failure or configured default."""
     from services.workflow_service import WorkflowService
-    from tests.unit_tests.core.workflow.knowledge_retrieval_test_utils import make_knowledge_retriever
 
     if dedicated_runner is None:
         pytest.skip("Requires dify-runner")
@@ -616,9 +613,7 @@ def test_draft_single_step_result_on_runner(flask_app_with_containers: Flask, de
         )
         session.add(workflow)
         session.commit()
-        row = WorkflowService().run_draft_workflow_node(
-            app_model, workflow, "code", {"s.name": "Ada"}, account, knowledge_retrieval=make_knowledge_retriever()
-        )
+        row = WorkflowService().run_draft_workflow_node(app_model, workflow, "code", {"code.name": "Ada"}, account)
         assert row.node_id == "code"
         assert row.status == expected, row.error
         if expected == "failed":

@@ -3445,7 +3445,6 @@ def test_m6_studio_draft_debugging_single_node_and_node_tracing(
             account=account,
             node_id="m1",
             user_inputs={},
-            knowledge_retrieval=make_knowledge_retriever(),
         )
         assert execution.node_id == "m1"
         assert execution.workflow_run_id not in (run1, run2, step.run_id)
@@ -3477,7 +3476,6 @@ def test_m6_studio_draft_debugging_single_node_and_node_tracing(
             account=account,
             node_id="aggregate",
             user_inputs={},
-            knowledge_retrieval=make_knowledge_retriever(),
         )
         assert aggregate.outputs_dict == {"output": "*" * 20}
         with sqlite_session_factory() as db:

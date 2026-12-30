@@ -1223,7 +1223,6 @@ def build_application_services(
         ),
         plugin_nodes=PluginNodeInvocationService(
             workflow=workflow_service,
-            knowledge_retrieval=knowledge.retrieval,
         ),
         plugin_tools=PluginToolInvocationService(
             knowledge_retrieval=knowledge.retrieval,
@@ -1239,7 +1238,6 @@ def build_application_services(
         snippet_generation=SnippetGenerateService(
             snippets=snippets,
             workflows=workflow_service,
-            knowledge_retrieval=knowledge.retrieval,
         ),
         app_generation=app_generation,
         workflow_composer_store=workflow_composer_store,

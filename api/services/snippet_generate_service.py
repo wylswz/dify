@@ -41,7 +41,6 @@ from models import Account
 from models.model import App, AppMode, EndUser
 from models.snippet import CustomizedSnippet
 from models.workflow import Workflow, WorkflowNodeExecutionModel
-from services.knowledge.retrieval.retrieval import KnowledgeRetriever
 from services.snippet_service import SnippetService
 from services.workflow_service import WorkflowService
 
@@ -130,11 +129,9 @@ class SnippetGenerateService:
         *,
         snippets: SnippetService,
         workflows: WorkflowService,
-        knowledge_retrieval: KnowledgeRetriever,
     ) -> None:
         self._snippets = snippets
         self._workflows = workflows
-        self._knowledge_retrieval = knowledge_retrieval
 
     @classmethod
     def _is_virtual_start_event(cls, message: Mapping[str, Any] | str) -> bool:
@@ -444,7 +441,6 @@ class SnippetGenerateService:
         app_proxy = cast(App, _SnippetAsApp(snippet))
 
         return self._workflows.run_draft_workflow_node(
-            knowledge_retrieval=self._knowledge_retrieval,
             app_model=app_proxy,
             draft_workflow=draft_workflow,
             node_id=node_id,

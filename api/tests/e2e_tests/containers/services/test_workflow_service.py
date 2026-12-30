@@ -22,7 +22,6 @@ from models.workflow import WorkflowType
 from services.errors.app import WorkflowHashNotEqualError
 from services.workflow.reference import WorkflowRef
 from services.workflow_service import WorkflowService
-from tests.unit_tests.core.workflow.knowledge_retrieval_test_utils import make_knowledge_retriever
 
 
 class TestWorkflowService:
@@ -1640,5 +1639,4 @@ class TestWorkflowService:
                 user_id=user_id,
                 node_id=node_id,
                 user_inputs=user_inputs,
-                knowledge_retrieval=make_knowledge_retriever(),
             )

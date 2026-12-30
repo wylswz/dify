@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any, cast
 
 from pydantic import ValidationError
 from sqlalchemy import and_, exists, inspect, or_, select
@@ -147,9 +147,6 @@ from .human_input_delivery_test_service import (
 )
 from .workflow_draft_variable_service import DraftVariableSaver, DraftVarLoader, WorkflowDraftVariableService
 from .workflow_restore import apply_published_workflow_snapshot_to_draft
-
-if TYPE_CHECKING:
-    from services.knowledge.retrieval.retrieval import KnowledgeRetriever
 
 
 @dataclass(frozen=True)
@@ -1525,7 +1522,6 @@ class WorkflowService:
         query: str = "",
         files: Sequence[File] | None = None,
         *,
-        knowledge_retrieval: "KnowledgeRetriever",
         reject_unread_inputs: bool = False,
     ) -> WorkflowNodeExecutionModel:
         """Run a node of the app's draft workflow with the supplied debug inputs.
@@ -2060,12 +2056,8 @@ class WorkflowService:
         user_id: str,
         node_id: str,
         user_inputs: dict[str, Any],
-        *,
-        knowledge_retrieval: "KnowledgeRetriever",
     ) -> WorkflowNodeExecution:
-        """
-        Run free workflow node
-        """
+        """Submit a classifier or extractor to Runner; reject other node types before dispatch."""
         from adapters.app_runner.preview import run_free_node
 
         return run_free_node(tenant_id, user_id, node_id, node_data, user_inputs)
