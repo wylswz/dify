@@ -1654,7 +1654,7 @@ class TestWorkflowService:
 
         from unittest.mock import patch
 
-        from core.workflow.node_factory import DifyNodeFactory
+        from tests.helpers.node_factory import DifyNodeFactory
 
         # Act
         with patch.object(

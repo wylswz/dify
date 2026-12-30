@@ -29,6 +29,5 @@ def make_snippet_generation_service(
     return SnippetGenerateService(
         snippets=snippets,
         workflows=WorkflowService(session_maker=session_factory),
-        session_factory=session_factory,
         knowledge_retrieval=make_knowledge_retriever(),
     )

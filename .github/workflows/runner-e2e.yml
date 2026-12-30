@@ -1,0 +1,38 @@
+name: Runner container verification
+on:
+  push:
+    branches: [ci/runner-containers-20261230]
+permissions:
+  contents: read
+jobs:
+  containers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      STORAGE_TYPE: opendal
+      OPENDAL_SCHEME: fs
+      OPENDAL_FS_ROOT: /tmp/dify-storage
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: dify-runner/go.mod
+          cache-dependency-path: dify-runner/go.sum
+      - run: uv sync --project api --locked --dev
+      - working-directory: dify-runner
+        run: |
+          uv sync --project worker --locked --python 3.12
+          go build -o worker/.venv/bin/dify-runner ./cmd/dify-runner
+          echo "DIFY_RUNNER_TEST_BINARY=$PWD/worker/.venv/bin/dify-runner" >> "$GITHUB_ENV"
+      - run: |
+          uv run --project api --no-sync pytest -p no:benchmark --start-middleware --middleware-stop-timeout 2 \
+            -o "addopts=-p no:opik -p no:langsmith_plugin --import-mode=importlib" --no-cov --timeout 180 -ra -q \
+            api/tests/e2e_tests/containers/controllers/service_api/app/test_workflow_runtime_modes.py \
+            api/tests/e2e_tests/containers/tasks/test_rag_pipeline_run_tasks.py \
+            api/tests/e2e_tests/containers/services/rag_pipeline \
+            api/tests/e2e_tests/containers/controllers/console/datasets/rag_pipeline
