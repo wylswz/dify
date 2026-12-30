@@ -30,9 +30,6 @@ jobs:
           go build -o worker/.venv/bin/dify-runner ./cmd/dify-runner
           echo "DIFY_RUNNER_TEST_BINARY=$PWD/worker/.venv/bin/dify-runner" >> "$GITHUB_ENV"
       - run: |
+          mapfile -t suites < <(git ls-files api/tests/e2e_tests/containers | grep '/test_.*\.py$' | grep -E 'workflow|pipeline|test_pause_state_persist_layer|test_app_generate_service')
           uv run --project api --no-sync pytest -p no:benchmark --start-middleware --middleware-stop-timeout 2 \
-            -o "addopts=-p no:opik -p no:langsmith_plugin --import-mode=importlib" --no-cov --timeout 180 -ra -q \
-            api/tests/e2e_tests/containers/controllers/service_api/app/test_workflow_runtime_modes.py \
-            api/tests/e2e_tests/containers/tasks/test_rag_pipeline_run_tasks.py \
-            api/tests/e2e_tests/containers/services/rag_pipeline \
-            api/tests/e2e_tests/containers/controllers/console/datasets/rag_pipeline
+            -o "addopts=-p no:opik -p no:langsmith_plugin --import-mode=importlib" --no-cov --timeout 180 -ra -v "${suites[@]}"

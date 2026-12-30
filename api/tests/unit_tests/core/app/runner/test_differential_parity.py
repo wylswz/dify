@@ -4594,7 +4594,8 @@ def test_external_agent_resumes_same_execution(
                 generator_factory=RunnerInputs,
                 session_factory=sqlite_session_factory,
             )
-        assert request is not None and request.allow_pause
+        assert request is not None
+        assert request.allow_pause
         host = RemoteApplication(session_factory=sqlite_session_factory)
         events = list(host._enrich_stream_events(remote.invoke_stream(request)))
         assert events[-1].HasField("workflow_paused"), events[-2:]
