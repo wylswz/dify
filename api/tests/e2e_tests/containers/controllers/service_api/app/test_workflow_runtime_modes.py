@@ -1,9 +1,8 @@
-"""Service API integration tests running identical workflows through both Embedded and Dedicated runtimes.
+"""Service API integration tests for Runner workflow execution.
 
 Uses real PostgreSQL, real Redis, real Flask HTTP endpoints (`/v1/workflows/run`,
 `/v1/workflows/run/<id>`, `/v1/workflows/logs`), real `RuntimeHost`, and the real
-`dify-runner` Go + Graphon worker binary so both runtime implementations are
-verified against the same HTTP, SSE, and database contracts.
+`dify-runner` Go + Graphon worker binary to verify HTTP, SSE, and database contracts.
 """
 
 from __future__ import annotations
@@ -2700,7 +2699,7 @@ def test_async_trigger_webhook_schedule_and_plugin_on_runner(
         assert sched_run.created_by_role == CreatorUserRole.ACCOUNT
         assert plug_run.triggered_from == WorkflowRunTriggeredFrom.PLUGIN
 
-        # Redelivery created no extra runs, and WorkflowAppLog parity matches embedded.
+        # Redelivery must leave exactly one run and log per delivery.
         total_runs = db.session.scalars(select(WorkflowRun).where(WorkflowRun.app_id == app_id)).all()
         assert len(total_runs) == 3
         app_logs = db.session.scalars(select(WorkflowAppLog).where(WorkflowAppLog.app_id == app_id)).all()
@@ -2729,7 +2728,7 @@ def test_llm_env_secret_http_auth_and_mixed_workflow_tools_on_runner(
     monkeypatch.setattr("core.telemetry.gateway.is_enterprise_telemetry_enabled", lambda: False)
     monkeypatch.setattr(graphon_ssrf_proxy, "get", _controlled_http_get)
 
-    # --- Part A: Dual-runtime (Embedded + Dedicated) authenticated HTTP with encrypted secret env var ---
+    # Part A: authenticated HTTP with an encrypted secret environment variable.
     auth_only_graph: dict[str, object] = {
         "nodes": [
             {

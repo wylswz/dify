@@ -677,6 +677,7 @@ def _external_waits(state: RuntimeState) -> tuple[ExternalWait, ...]:
     if (
         len(graph.pause_reasons) > 32
         or len({r.wait_id for r in waits}) != len(waits)
+        or len({r.node_execution_id for r in waits}) != len(waits)
         or not all(
             reason.wait_type == EXTERNAL_AGENT_WAIT_TYPE
             and reason.wait_id
@@ -1041,6 +1042,7 @@ class SQLRuntimeStore:
             )
             snapshot = RuntimeState.from_snapshot(state.serialized_graph_runtime_state)
             external = _external_waits(snapshot)
+            external_titles: dict[str, str] = {}
             if external:
                 external_titles = {
                     n["id"]: n["data"].get("title") or n["id"]
@@ -1150,9 +1152,23 @@ class SQLRuntimeStore:
                 )
                 pause.id = pause_id
                 session.add(pause)
+                callers = (
+                    {
+                        caller.id: caller
+                        for caller in session.scalars(
+                            select(NodeRow).where(
+                                NodeRow.tenant_id == run.revision.tenant_id,
+                                NodeRow.workflow_run_id == run.run_id,
+                                NodeRow.id.in_([wait.node_execution_id for wait in external]),
+                            )
+                        )
+                    }
+                    if external
+                    else {}
+                )
                 for offset, wait in enumerate(external):
                     # Re-entry after another wait must retain the original caller and its dispatch fence.
-                    caller = session.get(NodeRow, wait.node_execution_id)
+                    caller = callers.get(wait.node_execution_id)
                     if caller is None:
                         session.add(
                             NodeRow(
@@ -1173,9 +1189,10 @@ class SQLRuntimeStore:
                             )
                         )
                     elif (
-                        caller.tenant_id != run.revision.tenant_id
-                        or caller.app_id != run.revision.app_id
-                        or caller.workflow_run_id != run.run_id
+                        caller.app_id != run.revision.app_id
+                        or caller.created_by != run.end_user_id
+                        or caller.created_by_role != row.created_by_role
+                        or caller.node_type != BuiltinNodeTypes.AGENT
                         or caller.workflow_id != run.revision.revision_id
                         or caller.node_id != wait.node_id
                         or caller.node_execution_id != wait.node_execution_id

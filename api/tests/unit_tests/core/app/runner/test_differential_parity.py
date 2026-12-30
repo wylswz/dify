@@ -4439,6 +4439,7 @@ def test_external_agent_resumes_same_execution(
     from celery.contrib.testing.app import TestApp, setup_default_app
 
     from adapters.app_runner.remote_application import RemoteApplication
+    from adapters.app_runner.selector import RunnerInputs, selected_request
     from adapters.external_agents.transport import SSRFRequester
     from app_runtime_server import build_agent_node_stream
     from extensions.application_services.app_runner import dispatch_external_wait
@@ -4583,8 +4584,17 @@ def test_external_agent_resumes_same_execution(
         ) as (remote, _, _),
     ):
         broker.set_default()
-        request = _embedded(sqlite_session_factory, ids, run_id, {}).request()
-        request.allow_pause = True
+        with sqlite_session_factory() as db:
+            request = selected_request(
+                app=db.get_one(App, ids.app),
+                workflow=db.get_one(Workflow, ids.rev),
+                user=db.get_one(EndUser, ids.user),
+                args={"inputs": {}},
+                run_id=run_id,
+                generator_factory=RunnerInputs,
+                session_factory=sqlite_session_factory,
+            )
+        assert request is not None and request.allow_pause
         host = RemoteApplication(session_factory=sqlite_session_factory)
         events = list(host._enrich_stream_events(remote.invoke_stream(request)))
         assert events[-1].HasField("workflow_paused"), events[-2:]
